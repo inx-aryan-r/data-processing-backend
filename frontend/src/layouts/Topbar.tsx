@@ -5,7 +5,26 @@ import {
     CalendarDays,
 } from "lucide-react";
 
+import { useNavigate } from "react-router-dom";
+import { useAuth } from "../features/auth/context/AuthContext";
+import { logoutUser } from "../features/auth/services/auth.service";
+
 function Topbar() {
+
+    const navigate = useNavigate();
+const { user, setUser } = useAuth();
+
+const handleLogout = async () => {
+    try {
+        await logoutUser();
+    } catch (error) {
+        console.error("Logout failed:", error);
+    } finally {
+        setUser(null);
+        navigate("/login", { replace: true });
+    }
+};
+
     return (
         <header className="flex h-20 items-center justify-between border-b border-slate-200 bg-white px-8">
 
@@ -42,22 +61,24 @@ function Topbar() {
                 </button>
 
                 {/* Profile */}
-                <button className="flex items-center gap-3 border-l border-slate-200 pl-5">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-indigo-100 text-sm font-bold text-indigo-700">
-                        AD
-                    </div>
+                <div className="flex items-center gap-4 border-l border-slate-200 pl-5">
+    <div className="hidden text-left sm:block">
+        <p className="text-sm font-semibold text-slate-800">
+            {user?.name}
+        </p>
 
-                    <div className="hidden text-left sm:block">
-                        <p className="text-sm font-semibold text-slate-800">
-                            Admin
-                        </p>
-                        <p className="text-xs text-slate-500">
-                            Administrator
-                        </p>
-                    </div>
+        <p className="text-xs capitalize text-slate-500">
+            {user?.role}
+        </p>
+    </div>
 
-                    <ChevronDown size={16} className="text-slate-500" />
-                </button>
+    <button
+        onClick={handleLogout}
+        className="rounded-lg bg-red-50 px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-100"
+    >
+        Logout
+    </button>
+</div>
 
             </div>
         </header>

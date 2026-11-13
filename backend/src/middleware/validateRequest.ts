@@ -1,9 +1,14 @@
 import { Request, Response, NextFunction } from "express";
 import { z } from "zod";
 
-const validateRequest = (schema: z.ZodType) => {
+const validateRequest = (
+    schema: z.ZodType,
+    source: "body" | "query" = "query"
+) => {
     return (req: Request, res: Response, next: NextFunction) => {
-        const result = schema.safeParse(req.query);
+        const data = source === "body" ? req.body : req.query;
+
+        const result = schema.safeParse(data);
 
         if (!result.success) {
             return res.status(400).json({
@@ -14,6 +19,10 @@ const validateRequest = (schema: z.ZodType) => {
                     message: issue.message,
                 })),
             });
+        }
+
+        if (source === "body") {
+            req.body = result.data;
         }
 
         next();
