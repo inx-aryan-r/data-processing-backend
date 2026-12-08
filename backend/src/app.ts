@@ -1,9 +1,8 @@
 import express from "express";
 import dotenv from "dotenv";
 import cors from "cors";
-import analyticsRoutes from "./routes/analytics.routes";
-import authRoutes from "./routes/auth.routes";
 import cookieParser from "cookie-parser";
+import analyticsRoutes from "./routes/analytics.routes";
 
 dotenv.config();
 
@@ -15,12 +14,7 @@ app.use(cors({
 }));
 
 app.use(express.json());
-
 app.use(cookieParser());
-
-app.use("/api/analytics", analyticsRoutes);
-
-app.use("/api/auth", authRoutes);   
 
 app.get("/health", (_req, res) => {
     return res.status(200).json({
@@ -28,5 +22,8 @@ app.get("/health", (_req, res) => {
         message: "Data Processing Backend is running successfully"
     });
 });
+
+// Analytics routes
+app.use("/api/analytics", analyticsRoutes);
 
 export default app;
