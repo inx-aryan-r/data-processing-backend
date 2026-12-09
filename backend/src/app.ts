@@ -3,6 +3,7 @@ import dotenv from "dotenv";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import analyticsRoutes from "./routes/analytics.routes";
+import registerRoutes from "./routes/auth.routes"
 
 dotenv.config();
 
@@ -22,6 +23,8 @@ app.get("/health", (_req, res) => {
         message: "Data Processing Backend is running successfully"
     });
 });
+
+app.use("/api/auth", registerRoutes)
 
 // Analytics routes
 app.use("/api/analytics", analyticsRoutes);
