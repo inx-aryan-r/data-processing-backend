@@ -3,7 +3,9 @@ import dotenv from "dotenv";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import analyticsRoutes from "./routes/analytics.routes";
-import registerRoutes from "./routes/auth.routes"
+import authRoutes from "./routes/auth.routes"
+import { apiLimiter } from "./middleware/ratelimit.middleware";
+
 
 dotenv.config();
 
@@ -17,6 +19,8 @@ app.use(cors({
 app.use(express.json());
 app.use(cookieParser());
 
+// app.use("/api", apiLimiter);
+
 app.get("/health", (_req, res) => {
     return res.status(200).json({
         success: true,
@@ -24,9 +28,9 @@ app.get("/health", (_req, res) => {
     });
 });
 
-app.use("/api/auth", registerRoutes)
+app.use("/api/auth", authRoutes)
 
 // Analytics routes
-app.use("/api/analytics", analyticsRoutes);
+app.use("/api/analytics", apiLimiter, analyticsRoutes);
 
 export default app;

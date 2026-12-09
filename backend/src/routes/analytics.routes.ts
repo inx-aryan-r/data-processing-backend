@@ -1,14 +1,14 @@
-
 import { Router } from "express";
 import { getDashboard } from "../controllers/analytics.controller";
-import { dashboardQuerySchema } from "../validators/analytics.validator";
+import { authMiddleware } from "../middleware/auth.middleware";
+import { authorize } from "../middleware/authorize.middleware";
 
 const router = Router();
 
 router.get(
     "/dashboard",
-    // authenticate,
-    // authorize("admin", "user")
+    authMiddleware,
+    authorize("admin", "user"),
     getDashboard
 );
 
