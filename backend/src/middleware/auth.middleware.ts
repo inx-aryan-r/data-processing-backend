@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from "express";
-import jwt from "jsonwebtoken";
+import jwt from 'jsonwebtoken'
 
 export function authMiddleware(
     req: Request,
@@ -19,7 +19,7 @@ export function authMiddleware(
         const decoded = jwt.verify(accessToken, process.env.JWT_SECRET!)
 
         req.user = {
-            id: decoded.id,
+            userId: decoded.id,
             role: decoded.role
         };
 
