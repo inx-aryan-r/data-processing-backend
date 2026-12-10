@@ -47,7 +47,13 @@ export async function loginUser(
         throw new Error("Invalid email or password")
     }
 
-    return ({
-        user
-    })
+    return {
+    userId: user._id.toString(),
+    user: {
+        id: user._id,
+        username: user.username,
+        email: user.email,
+        role: user.role
+    }
+};
 }

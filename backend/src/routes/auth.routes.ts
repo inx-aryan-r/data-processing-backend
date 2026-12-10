@@ -1,11 +1,13 @@
 import express from "express";
-import { login, register } from "../controllers/auth.controller";
-import { authLimiter } from "../middleware/ratelimit.middleware";
+import { login, refreshToken, register } from "../controllers/auth.controller";
+import { loginLimiter, registerLimiter } from "../middleware/ratelimit.middleware";
 
 const router = express.Router();
 
-router.post("/register", authLimiter, register);
+router.post("/register", registerLimiter, register);
 
-router.post("/login", authLimiter, login);
+router.post("/login", loginLimiter, login);
+
+router.post("/refresh-token", refreshToken);
 
 export default router;

@@ -2,6 +2,20 @@ import { Request, Response, NextFunction } from "express";
 import { registerUser, loginUser } from "../services/auth.service";
 import { registerSchema, loginSchema } from "../validators/auth.validator";
 import jwt from "jsonwebtoken";
+import crypto from "crypto";
+import {
+  generateAccessToken,
+  generateRefreshToken,
+  verifyRefreshToken,
+} from "../services/token.service";
+import Session from "../models/session.model";
+
+interface refreshTokenPayload extends jwt.JwtPayload {
+  id: string;
+  role: string;
+  sessionId: string;
+  type: "refresh";
+}
 
 // Register
 export const register = async (
@@ -29,7 +43,16 @@ export const register = async (
       message: "User registered successfully",
       data: user,
     });
-  } catch (error) {
+  } catch (error: any) {
+    if (error.code === 11000) {
+      const field = Object.keys(error.keyValue)[0];
+
+      return res.status(409).json({
+        success: false,
+        message: `${field} already exists`,
+      });
+    }
+
     if (error instanceof Error && error.message === "Email already exists") {
       return res.status(409).json({
         success: false,
@@ -60,31 +83,25 @@ export const login = async (
 
     const { email, password } = validationResult.data;
 
-    const { user } = await loginUser(email, password);
+    const { userId, user } = await loginUser(email, password);
 
-    const accessToken = jwt.sign(
-      {
-        id: user._id.toString(),
-        role: user.role,
-        type: "access",
-      },
-      process.env.ACCESS_TOKEN_SECRET!,
-      {
-        expiresIn: "15m",
-      },
-    );
+    const sessionId = crypto.randomUUID();
 
-    const refreshToken = jwt.sign(
-      {
-        id: user._id.toString(),
-        role: user.role,
-        type: "refresh",
-      },
-      process.env.REFRESH_TOKEN_SECRET!,
-      {
-        expiresIn: "7d",
-      },
-    );
+    const accessToken = generateAccessToken(userId, user.role, sessionId);
+
+    const refreshToken = generateRefreshToken(userId, user.role, sessionId);
+
+    const refreshTokenHash = crypto
+      .createHash("sha256")
+      .update(refreshToken)
+      .digest("hex");
+
+    await Session.create({
+      userId,
+      sessionId,
+      refreshTokenHash,
+      expiresAt: new Date(Date.now() + 60 * 24 * 60 * 60 * 1000),
+    });
 
     res.cookie("accessToken", accessToken, {
       httpOnly: true,
@@ -118,6 +135,96 @@ export const login = async (
 
     console.log(error);
 
+    next(error);
+  }
+};
+
+// Refresh Token
+export const refreshToken = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    const refreshToken = req.cookies?.refreshToken;
+
+    if (!refreshToken) {
+      return res.status(401).json({
+        success: false,
+        message: "Refersh token is required",
+      });
+    }
+
+    const decoded = verifyRefreshToken(refreshToken);
+
+    if (typeof decoded === "string") {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid refresh token",
+      });
+    }
+
+    const payload = decoded as refreshTokenPayload;
+
+    if (
+      !payload.id ||
+      !payload.role ||
+      !payload.sessionId ||
+      payload.type !== "refresh"
+    ) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid refresh token payload",
+      });
+    }
+
+    const session = await Session.findOne({
+      sessionId: payload.sessionId,
+      userId: payload.userId,
+      revokedAt: null,
+      expiresAt: { $gt: new Date() },
+    });
+
+    if (!session) {
+      return res.status(401).json({
+        success: false,
+        message: "Session is invalid or expired. Please login again.",
+      });
+    }
+
+    const incomingTokenhash = crypto
+      .createHash("sha256")
+      .update(refreshToken)
+      .digest("hex");
+
+    if (incomingTokenhash !== session.refreshTokenHash) {
+      return res.status(401).json({
+        success: false,
+        message: "Refresh token is expired or has already been used.",
+      });
+    }
+
+    const newAccessToken = generateAccessToken(
+      payload.id,
+      payload.role,
+      payload.sessionId,
+    );
+
+    const newRefreshToken = generateRefreshToken(
+      payload.id,
+      payload.role,
+      payload.sessionId,
+    );
+
+    const newRefreshTokenHash = crypto
+      .createHash("sha256")
+      .update(newRefreshToken)
+      .digest("hex");
+
+    session.refreshTokenHash = newRefreshTokenHash;
+
+    await session.save();
+  } catch (error) {
     next(error);
   }
 };
