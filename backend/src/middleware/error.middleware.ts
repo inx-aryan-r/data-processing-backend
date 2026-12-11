@@ -29,7 +29,6 @@ const errorMiddleware = (
     };
 
     if (
-        process.env.NODE_ENV !== "production" &&
         isOperational &&
         err.details
     ) {

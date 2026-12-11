@@ -9,7 +9,7 @@ export const authorize = (...allowedRoles: String[]) => (
         if(!req.user) {
             return res.status(401).json({
                 success: false,
-                message: "Aythentication Required"
+                message: "Authentication Required"
             })
         }
 

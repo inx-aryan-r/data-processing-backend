@@ -1,9 +1,29 @@
 import winston from "winston";
+import path from "path";
 
 const logger = winston.createLogger({
-  level: "info",
-  format: combine(errors({ stack: true }), timestamp(), json()),
-  transports: [new winston.transports.Console()],
+    level: process.env.LOG_LEVEL || "info",
+
+    format: winston.format.combine(
+        winston.format.timestamp({
+            format: "YYYY-MM-DD HH:mm:ss",
+        }),
+        winston.format.errors({ stack: true }),
+        winston.format.json()
+    ),
+
+    transports: [
+        new winston.transports.Console(),
+
+        new winston.transports.File({
+            filename: path.join("logs", "error.log"),
+            level: "error",
+        }),
+
+        new winston.transports.File({
+            filename: path.join("logs", "combined.log"),
+        }),
+    ],
 });
 
 export default logger;
