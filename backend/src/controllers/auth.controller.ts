@@ -9,8 +9,9 @@ import {
   verifyRefreshToken,
 } from "../services/token.service";
 import Session from "../models/session.model";
+import AppError from "../utils/AppError";
 
-interface refreshTokenPayload extends jwt.JwtPayload {
+interface RefreshTokenPayload extends jwt.JwtPayload {
   id: string;
   role: string;
   sessionId: string;
@@ -27,11 +28,11 @@ export const register = async (
     const validationResult = registerSchema.safeParse(req.body);
 
     if (!validationResult.success) {
-      return res.status(400).json({
-        success: false,
-        message: "Validation failed",
-        errors: validationResult.error.issues,
-      });
+      throw new AppError(
+        "Validation failed",
+        400,
+        validationResult.error.issues,
+      );
     }
 
     const { username, email, password } = validationResult.data;
@@ -43,21 +44,19 @@ export const register = async (
       message: "User registered successfully",
       data: user,
     });
-  } catch (error: any) {
-    if (error.code === 11000) {
-      const field = Object.keys(error.keyValue)[0];
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === 11000) {
+      const duplicateError = error as {
+        keyValue?: Record<string, unknown>;
+      };
 
-      return res.status(409).json({
-        success: false,
-        message: `${field} already exists`,
-      });
+      const field = Object.keys(duplicateError.keyValue ?? {})[0] ?? "Field";
+
+      return next(new AppError(`${field} already exists`, 409));
     }
 
     if (error instanceof Error && error.message === "Email already exists") {
-      return res.status(409).json({
-        success: false,
-        message: "Email already exists",
-      });
+      return next(new AppError("Email already exists", 409));
     }
 
     next(error);
@@ -74,11 +73,11 @@ export const login = async (
     const validationResult = loginSchema.safeParse(req.body);
 
     if (!validationResult.success) {
-      return res.status(400).json({
-        success: false,
-        message: "Validation failed",
-        errors: validationResult.error.issues,
-      });
+      throw new AppError(
+        "Validation failed",
+        400,
+        validationResult.error.issues,
+      );
     }
 
     const { email, password } = validationResult.data;
@@ -96,11 +95,13 @@ export const login = async (
       .update(refreshToken)
       .digest("hex");
 
+    // console.log("Login Token Hash", refreshTokenHash);
+
     await Session.create({
       userId,
       sessionId,
       refreshTokenHash,
-      expiresAt: new Date(Date.now() + 60 * 24 * 60 * 60 * 1000),
+      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
     });
 
     res.cookie("accessToken", accessToken, {
@@ -123,19 +124,7 @@ export const login = async (
       data: user,
     });
   } catch (error) {
-    if (
-      error instanceof Error &&
-      error.message === "Invalid email or password"
-    ) {
-      return res.status(401).json({
-        success: false,
-        message: "Invalid email or password",
-      });
-    }
-
-    console.log(error);
-
-    next(error);
+    return next(error);
   }
 };
 
@@ -149,22 +138,16 @@ export const refreshToken = async (
     const refreshToken = req.cookies?.refreshToken;
 
     if (!refreshToken) {
-      return res.status(401).json({
-        success: false,
-        message: "Refersh token is required",
-      });
+      throw new AppError("Refresh token is required", 401);
     }
 
     const decoded = verifyRefreshToken(refreshToken);
 
     if (typeof decoded === "string") {
-      return res.status(401).json({
-        success: false,
-        message: "Invalid refresh token",
-      });
+      throw new AppError("Refresh token is required", 401);
     }
 
-    const payload = decoded as refreshTokenPayload;
+    const payload = decoded as RefreshTokenPayload;
 
     if (
       !payload.id ||
@@ -172,24 +155,21 @@ export const refreshToken = async (
       !payload.sessionId ||
       payload.type !== "refresh"
     ) {
-      return res.status(401).json({
-        success: false,
-        message: "Invalid refresh token payload",
-      });
+      throw new AppError("Invalid refresh token payload", 401);
     }
 
     const session = await Session.findOne({
       sessionId: payload.sessionId,
-      userId: payload.userId,
+      userId: payload.id,
       revokedAt: null,
       expiresAt: { $gt: new Date() },
     });
 
     if (!session) {
-      return res.status(401).json({
-        success: false,
-        message: "Session is invalid or expired. Please login again.",
-      });
+      throw new AppError(
+        "Session is invalid or expired. Please login again.",
+        401,
+      );
     }
 
     const incomingTokenhash = crypto
@@ -197,11 +177,11 @@ export const refreshToken = async (
       .update(refreshToken)
       .digest("hex");
 
+    // console.log("Incomin Token Hash", incomingTokenhash)
+    // console.log("Database Token Hash", session.refreshTokenHash)
+
     if (incomingTokenhash !== session.refreshTokenHash) {
-      return res.status(401).json({
-        success: false,
-        message: "Refresh token is expired or has already been used.",
-      });
+      throw new AppError("Refresh token is expired or has already been used.", 401)
     }
 
     const newAccessToken = generateAccessToken(
@@ -221,10 +201,129 @@ export const refreshToken = async (
       .update(newRefreshToken)
       .digest("hex");
 
-    session.refreshTokenHash = newRefreshTokenHash;
+    // session.refreshTokenHash = newRefreshTokenHash;
 
-    await session.save();
+    const updatedSession = await Session.findOneAndUpdate(
+      {
+        _id: session._id,
+        refreshTokenHash: incomingTokenhash,
+        revokedAt: null,
+        expiresAt: { $gt: new Date() },
+      },
+      {
+        $set: {
+          refreshTokenHash: newRefreshTokenHash,
+        },
+      },
+      {
+        new: true,
+      },
+    );
+
+    if (!updatedSession) {
+      throw new AppError("Refresh token is invalid or has already been used", 401)
+    }
+
+    // await session.save();
+
+    res.cookie("accessToken", newAccessToken, {
+      httpOnly: true,
+      secure: true,
+      sameSite: "strict",
+      maxAge: 15 * 60 * 1000,
+    });
+
+    res.cookie("refreshToken", newRefreshToken, {
+      httpOnly: true,
+      secure: true,
+      sameSite: "strict",
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Token refreshed successfully",
+    });
   } catch (error) {
-    next(error);
+    if (error instanceof jwt.JsonWebTokenError) {
+      throw new AppError("Invalid or expired token", 401)
+    }
+    return next(error);
+  }
+};
+
+// Logout
+export const logout = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    const refreshToken = req.cookies?.refreshToken;
+
+    if (!refreshToken) {
+      throw new AppError("Refresh token is required", 401)
+    }
+
+    const decoded = verifyRefreshToken(refreshToken);
+
+    if (typeof decoded === "string") {
+      throw new AppError("Invalid refresh token", 401)
+    }
+
+    const payload = decoded as RefreshTokenPayload;
+
+    if (
+      !payload.id ||
+      !payload.role ||
+      !payload.sessionId ||
+      payload.type !== "refresh"
+    ) {
+      throw new AppError("Invalid refresh token payload", 401)
+    }
+
+    const session = await Session.findOneAndUpdate(
+      {
+        sessionId: payload.sessionId,
+        userId: payload.id,
+        revokedAt: null,
+        expiresAt: { $gt: new Date() },
+      },
+      {
+        $set: {
+          revokedAt: new Date(),
+        },
+      },
+    );
+
+    res.clearCookie("accessToken", {
+      httpOnly: true,
+      secure: true,
+      sameSite: "strict",
+      path: "/",
+    });
+
+    res.clearCookie("refreshToken", {
+      httpOnly: true,
+      secure: true,
+      sameSite: "strict",
+      path: "/",
+    });
+
+    if (!session) {
+      throw new AppError("Session is invalid or expired. Please login again", 401)
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "User logged out successfully",
+    });
+
+  } catch (error) {
+    if (error instanceof jwt.JsonWebTokenError) {
+      throw new AppError("Invalid or expired token", 401)
+    }
+
+    return next(error);
   }
 };

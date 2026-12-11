@@ -1,5 +1,6 @@
 import User from "../models/user.model";
 import bcrypt from "bcrypt";
+import AppError from "../utils/AppError";
 
 export async function registerUser(
     username: string,
@@ -10,7 +11,7 @@ export async function registerUser(
     const user = await User.findOne({ email });
 
     if (user) {
-        throw new Error("Email already exists");
+        throw new AppError("Email already exists", 409);
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);
@@ -38,13 +39,13 @@ export async function loginUser(
     const user = await User.findOne({ email });
 
     if(!user) {
-        throw new Error("Invalid email or password")
+        throw new AppError("Invalid email or password", 401)
     }
 
     const passwordHash = await bcrypt.compare(password, user.password);
 
     if(!passwordHash) {
-        throw new Error("Invalid email or password")
+        throw new AppError("Invalid email or password", 401)
     }
 
     return {

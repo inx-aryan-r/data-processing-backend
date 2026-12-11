@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
 import Session from "../models/session.model";
+import AppError from "../utils/AppError";
 
 interface TokenPayload extends jwt.JwtPayload {
     id: string;
@@ -18,10 +19,7 @@ export async function authMiddleware(
         const accessToken = req.cookies?.accessToken;
 
         if (!accessToken) {
-            return res.status(401).json({
-                success: false,
-                message: "Authentication required"
-            });
+            throw new AppError("Authentication required", 401);
         }
 
         const decoded = jwt.verify(
@@ -30,10 +28,7 @@ export async function authMiddleware(
         );
 
         if (typeof decoded === "string") {
-            return res.status(401).json({
-                success: false,
-                message: "Invalid token"
-            });
+            throw new AppError("Invalid token", 401);
         }
 
         const payload = decoded as TokenPayload;
@@ -44,10 +39,7 @@ export async function authMiddleware(
             !payload.sessionId ||
             payload.type !== "access"
         ) {
-            return res.status(401).json({
-                success: false,
-                message: "Invalid access token"
-            });
+            throw new AppError("Invalid access token", 401);
         }
 
         const session = await Session.findOne({
@@ -58,10 +50,7 @@ export async function authMiddleware(
         });
 
         if(!session) {
-            return res.status(401).json({
-                success: false,
-                message: "Session is invalid or expired. Please login again."
-            })
+            throw new AppError("Session is invalid or expired. Please login again.", 401);
         }
 
         req.user = {
@@ -77,12 +66,11 @@ export async function authMiddleware(
         error instanceof jwt.JsonWebTokenError ||
         error instanceof jwt.TokenExpiredError
     ) {
-        return res.status(401).json({
-            success: false,
-            message: "Invalid or expired access token"
-        });
+        return next(
+            new AppError("Invalid or expired access token", 401)
+        );
     }
 
-    next(error);
+    return next(error);
 }
 }

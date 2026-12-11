@@ -5,6 +5,7 @@ import cookieParser from "cookie-parser";
 import analyticsRoutes from "./routes/analytics.routes";
 import authRoutes from "./routes/auth.routes"
 import { apiLimiter } from "./middleware/ratelimit.middleware";
+import errorMiddleware from "./middleware/error.middleware";
 
 
 dotenv.config();
@@ -32,5 +33,7 @@ app.use("/api/auth", authRoutes)
 
 // Analytics routes
 app.use("/api/analytics", apiLimiter, analyticsRoutes);
+
+app.use(errorMiddleware)
 
 export default app;
