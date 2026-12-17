@@ -2,12 +2,16 @@
 
 import { useState } from "react";
 import { loginUser } from "@/features/auth/services/auth.service";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
 
 export default function LoginPage() {
   const [formData, setFormData] = useState({
     email: "",
     password: "",
   });
+
+  const router = useRouter();
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -31,9 +35,11 @@ export default function LoginPage() {
       const response = await loginUser(formData);
 
       console.log("Login successful:", response);
+
+      router.push("/dashboard");
     } catch (err: any) {
       setError(
-        err.response?.data?.message || "Login failed. Please try again."
+        err.response?.data?.message || "Login failed. Please try again.",
       );
     } finally {
       setLoading(false);
@@ -46,9 +52,7 @@ export default function LoginPage() {
         onSubmit={handleSubmit}
         className="w-full max-w-md space-y-5 rounded-xl bg-white p-8 shadow-md"
       >
-        <h1 className="text-center text-2xl font-bold text-gray-900">
-          Login
-        </h1>
+        <h1 className="text-center text-2xl font-bold text-gray-900">Login</h1>
 
         <div>
           <label htmlFor="email" className="mb-1 block text-sm font-medium">
@@ -93,6 +97,16 @@ export default function LoginPage() {
         >
           {loading ? "Logging in..." : "Login"}
         </button>
+
+        <p className="text-center text-sm text-gray-600">
+          Don't have an account?{" "}
+          <Link
+            href="/register"
+            className="font-medium text-blue-600 hover:underline"
+          >
+            Register
+          </Link>
+        </p>
       </form>
     </main>
   );

@@ -7,8 +7,8 @@ const router = Router();
 
 router.get(
     "/dashboard",
-    // authMiddleware,
-    // authorize("admin", "user"),
+    authMiddleware,
+    authorize("admin", "user"),
     getDashboard
 );
 

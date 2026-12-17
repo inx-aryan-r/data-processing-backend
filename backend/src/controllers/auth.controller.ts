@@ -10,6 +10,7 @@ import {
 } from "../services/token.service";
 import Session from "../models/session.model";
 import AppError from "../utils/AppError";
+import User from "../models/user.model";
 
 interface RefreshTokenPayload extends jwt.JwtPayload {
   id: string;
@@ -234,15 +235,15 @@ export const refreshToken = async (
 
     res.cookie("accessToken", newAccessToken, {
       httpOnly: true,
-      secure: true,
-      sameSite: "strict",
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
       maxAge: 15 * 60 * 1000,
     });
 
     res.cookie("refreshToken", newRefreshToken, {
       httpOnly: true,
-      secure: true,
-      sameSite: "strict",
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
 
@@ -334,4 +335,29 @@ export const logout = async (
 
     return next(error);
   }
+};
+
+// Get current user
+export const getCurrentUser = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+) => {
+    try {
+        const user = await User.findById(req.user?.userId)
+            .select("-password");
+
+        if (!user) {
+            throw new AppError("User not found", 404);
+        }
+
+        return res.status(200).json({
+            success: true,
+            message: "User fetched successfully",
+            data: user
+        });
+        
+    } catch (error) {
+        next(error);
+    }
 };

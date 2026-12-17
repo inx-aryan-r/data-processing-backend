@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { registerUser } from "@/features/auth/services/auth.service";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
 
 export default function RegisterPage() {
   const [formData, setFormData] = useState({
@@ -9,6 +11,8 @@ export default function RegisterPage() {
     email: "",
     password: "",
   });
+
+  const router = useRouter()
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -30,6 +34,9 @@ export default function RegisterPage() {
 
     try {
       const response = await registerUser(formData);
+      console.log("Registration successful:", response);
+
+      router.push("/dashboard");
 
       setFormData({
         username: "",
@@ -38,7 +45,7 @@ export default function RegisterPage() {
       });
     } catch (err: any) {
       setError(
-        err.response?.data?.message || "Registration failed. Please try again."
+        err.response?.data?.message || "Registration failed. Please try again.",
       );
     } finally {
       setLoading(false);
@@ -103,6 +110,16 @@ export default function RegisterPage() {
         >
           {loading ? "Registering..." : "Register"}
         </button>
+
+        <p className="text-center text-sm text-gray-600">
+          Already have an account?{" "}
+          <Link
+            href="/login"
+            className="font-medium text-blue-600 hover:underline"
+          >
+            Login
+          </Link>
+        </p>
       </form>
     </main>
   );

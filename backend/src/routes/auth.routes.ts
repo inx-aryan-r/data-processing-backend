@@ -1,6 +1,7 @@
 import express from "express";
-import { login, logout, refreshToken, register } from "../controllers/auth.controller";
+import { getCurrentUser, login, logout, refreshToken, register } from "../controllers/auth.controller";
 import { loginLimiter, registerLimiter, logoutLimiter, refreshTokenLimiter } from "../middleware/ratelimit.middleware";
+import { authMiddleware } from "../middleware/auth.middleware";
 
 const router = express.Router();
 
@@ -11,5 +12,7 @@ router.post("/login", loginLimiter, login);
 router.post("/refresh-token", refreshTokenLimiter, refreshToken);
 
 router.post("/logout", logoutLimiter, logout);
+
+router.get("/me", authMiddleware, getCurrentUser);
 
 export default router;
