@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 
 const navigationItems = [
-  { label: "Overview", icon: LayoutDashboard},
+  { label: "Overview", icon: LayoutDashboard, path: "/dashboard"},
   { label: "Orders", icon: ShoppingCart},
   { label: "Customers", icon: Users},
   { label: "Products", icon: Package},
@@ -67,7 +67,11 @@ function Sidebar() {
             return (
               <button
                 key={item.label}
-                onClick={() => router.push(item.path)}
+                onClick={() => {
+                  if (item.path) {
+                    router.push(item.path);
+                  }
+                }}
                 className={`flex w-full items-center gap-3 rounded-lg px-3 py-3 text-sm transition ${
                   index === 0
                     ? "bg-indigo-600 text-white"
