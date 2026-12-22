@@ -3,9 +3,13 @@
 import { useState } from "react";
 import { loginUser } from "@/features/auth/services/auth.service";
 import { useRouter } from "next/navigation";
+import { useAuth } from "../providers/AuthProvider";
 import Link from "next/link";
 
 export default function LoginPage() {
+
+  const { refreshCurrentUser } = useAuth();
+
   const [formData, setFormData] = useState({
     email: "",
     password: "",
@@ -35,6 +39,8 @@ export default function LoginPage() {
       const response = await loginUser(formData);
 
       console.log("Login successful:", response);
+
+      await refreshCurrentUser();
 
       router.push("/dashboard");
     } catch (err: any) {

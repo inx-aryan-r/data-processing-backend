@@ -8,6 +8,7 @@ export function proxy(request: NextRequest) {
     request.nextUrl.pathname === "/login" ||
     request.nextUrl.pathname === "/register";
 
+    
   // Protect dashboard routes
   if (isDashboardRoute && !accessToken) {
     return NextResponse.redirect(new URL("/login", request.url));

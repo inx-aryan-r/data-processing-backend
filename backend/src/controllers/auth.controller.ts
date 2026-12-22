@@ -12,6 +12,7 @@ import Session from "../models/session.model";
 import AppError from "../utils/AppError";
 import User from "../models/user.model";
 
+
 interface RefreshTokenPayload extends jwt.JwtPayload {
   id: string;
   role: string;
@@ -359,5 +360,27 @@ export const getCurrentUser = async (
         
     } catch (error) {
         next(error);
+    }
+};
+
+// Get all users (Admin)
+export const getAllUsers = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+) => {
+    try {
+        const users = await User.find()
+            .select("-password")
+            .sort({ createdAt: -1 });
+
+        return res.status(200).json({
+            success: true,
+            message: "Users fetched successfully",
+            data: users
+        });
+
+    } catch (error) {
+        return next(error);
     }
 };
