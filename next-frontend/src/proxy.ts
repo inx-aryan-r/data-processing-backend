@@ -1,27 +1,77 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getToken } from "next-auth/jwt";
 
-export function proxy(request: NextRequest) {
-  const accessToken = request.cookies.get("accessToken")?.value;
+const protectedRoutes = [
+  {
+    path: "/dashboard/users",
+    roles: ["admin"],
+  },
+  {
+    path: "/dashboard",
+    roles: ["admin", "user"],
+  },
+];
 
-  const isDashboardRoute = request.nextUrl.pathname.startsWith("/dashboard");
+export async function proxy(request: NextRequest) {
+  
+  const pathname = request.nextUrl.pathname;
+
+  // Read the NextAuth JWT
+  const token = await getToken({
+    req: request,
+    secret: process.env.AUTH_SECRET,
+  });
+
+  const isAuthenticated = Boolean(token?.sub);
+  const role = token?.role as string | undefined;
+
+  const isDashboardRoute = pathname.startsWith("/dashboard");
+
   const isAuthRoute =
-    request.nextUrl.pathname === "/login" ||
-    request.nextUrl.pathname === "/register";
+    pathname === "/login" || pathname === "/register";
 
-    
   // Protect dashboard routes
-  if (isDashboardRoute && !accessToken) {
-    return NextResponse.redirect(new URL("/login", request.url));
+  if (isDashboardRoute) {
+    if (!isAuthenticated || !role) {
+      return NextResponse.redirect(
+        new URL("/login", request.url),
+      );
+    }
+
+    // Find the most specific matching route
+    const matchedRoute = protectedRoutes.find(
+      (route) =>
+        pathname === route.path ||
+        pathname.startsWith(`${route.path}/`),
+    );
+
+    if (matchedRoute && !matchedRoute.roles.includes(role)) {
+      return NextResponse.redirect(
+        new URL("/dashboard", request.url),
+      );
+    }
+  }
+
+  // Redirect root route
+  if (pathname === "/") {
+    return NextResponse.redirect(
+      new URL(
+        isAuthenticated ? "/dashboard" : "/login",
+        request.url,
+      ),
+    );
   }
 
   // Redirect authenticated users away from login/register
-  if (isAuthRoute && accessToken) {
-    return NextResponse.redirect(new URL("/dashboard", request.url));
+  if (isAuthRoute && isAuthenticated) {
+    return NextResponse.redirect(
+      new URL("/dashboard", request.url),
+    );
   }
 
   return NextResponse.next();
 }
 
 export const config = {
-  matcher: ["/dashboard/:path*", "/login", "/register"],
+  matcher: ["/", "/dashboard/:path*", "/login", "/register"],
 };

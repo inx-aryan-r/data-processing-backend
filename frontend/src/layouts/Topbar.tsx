@@ -5,24 +5,22 @@ import {
     CalendarDays,
 } from "lucide-react";
 
-import { useNavigate } from "react-router-dom";
-import { useAuth } from "../features/auth/context/AuthContext";
-import { logoutUser } from "../features/auth/services/auth.service";
+import { useRouter } from "next/navigation";
+import { signOut, useSession } from "next-auth/react";
 
 function Topbar() {
 
-    const navigate = useNavigate();
-const { user, setUser } = useAuth();
+const router = useRouter();
+const { data: session } = useSession();
+
+const user = session?.user;
 
 const handleLogout = async () => {
-    try {
-        await logoutUser();
-    } catch (error) {
-        console.error("Logout failed:", error);
-    } finally {
-        setUser(null);
-        navigate("/login", { replace: true });
-    }
+    await signOut({
+        callbackUrl: "/login",
+    });
+
+    router.refresh();
 };
 
     return (

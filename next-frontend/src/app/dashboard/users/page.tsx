@@ -3,13 +3,8 @@
 import { useEffect, useState } from "react";
 import { getAllUsers, type ManagedUser } from "@/features/users/user.data";
 import { Users, ShieldCheck, Search } from "lucide-react";
-import { useAuth } from "@/app/providers/AuthProvider";
-import { useRouter } from "next/navigation";
 
 export default function UserManagementPage() {
-  const { user, loading: authLoading } = useAuth();
-  const router = useRouter();
-
   const [users, setUsers] = useState<ManagedUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -17,7 +12,6 @@ export default function UserManagementPage() {
 
   useEffect(() => {
     const fetchUsers = async () => {
-      if (authLoading || user?.role !== "admin") return;
       try {
         setLoading(true);
         setError(null);
@@ -33,7 +27,7 @@ export default function UserManagementPage() {
     };
 
     fetchUsers();
-  }, [authLoading, user?.role]);
+  }, []);
 
   const filteredUsers = users.filter(
     (user) =>
@@ -51,36 +45,6 @@ export default function UserManagementPage() {
     { title: "Regular Users", value: regularUsers, icon: Users },
   ];
 
-  if (authLoading) {
-    return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <p className="text-sm text-slate-500">Checking permissions...</p>
-      </div>
-    );
-  }
-
-  if (user?.role !== "admin") {
-    return (
-      <div className="flex min-h-[70vh] flex-col items-center justify-center text-center">
-        <h1 className="text-6xl font-bold text-red-600">403</h1>
-
-        <h2 className="mt-4 text-2xl font-semibold text-slate-900">
-          Access Denied
-        </h2>
-
-        <p className="mt-2 text-sm text-slate-500">
-          You don't have permission to access this resource.
-        </p>
-
-        <button
-          onClick={() => router.push("/dashboard")}
-          className="mt-6 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-indigo-700"
-        >
-          Back to Dashboard
-        </button>
-      </div>
-    );
-  }
   return (
     <div className="space-y-8">
       {/* Page Heading */}

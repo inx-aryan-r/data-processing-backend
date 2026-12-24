@@ -32,6 +32,18 @@ api.interceptors.response.use(
   async (error: AxiosError) => {
     const originalRequest = error.config as RetryConfig | undefined;
 
+    if (error.response?.status === 429) {
+  const responseData = error.response.data as {
+    message?: string;
+  };
+
+  error.message =
+    responseData?.message ||
+    "Too many requests. Please wait before trying again.";
+
+  return Promise.reject(error);
+}
+
     if (
       error.response?.status !== 401 ||
       !originalRequest ||

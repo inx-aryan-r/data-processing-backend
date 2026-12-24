@@ -1,12 +1,12 @@
-import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+"use client";
 
-import { loginUser } from "../services/auth.service";
-import { useAuth } from "../context/AuthContext"
+import { useState, type FormEvent } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { signIn } from "next-auth/react";
 
 const LoginPage = () => {
-    const navigate = useNavigate();
-    const { setUser } = useAuth();
+    const router = useRouter();
 
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
@@ -14,7 +14,7 @@ const LoginPage = () => {
     const [isLoading, setIsLoading] = useState(false);
 
     const handleSubmit = async (
-        event: React.FormEvent<HTMLFormElement>
+        event: FormEvent<HTMLFormElement>
     ) => {
         event.preventDefault();
 
@@ -22,16 +22,22 @@ const LoginPage = () => {
             setError("");
             setIsLoading(true);
 
-            const response = await loginUser({
+            const response = await signIn("credentials", {
                 email,
                 password,
+                redirect: false,
             });
 
-            setUser(response.data.user);
+            if (!response || response.error) {
+                setError("Invalid email or password");
+                return;
+            }
 
-            navigate("/");
+            router.replace("/dashboard");
+            router.refresh();
+
         } catch {
-            setError("Invalid email or password");
+            setError("Something went wrong. Please try again.");
         } finally {
             setIsLoading(false);
         }
@@ -109,7 +115,7 @@ const LoginPage = () => {
                 <p className="mt-6 text-center text-sm text-gray-600">
                     Don't have an account?{" "}
                     <Link
-                        to="/register"
+                        href="/register"
                         className="font-medium text-blue-600 hover:underline"
                     >
                         Register
