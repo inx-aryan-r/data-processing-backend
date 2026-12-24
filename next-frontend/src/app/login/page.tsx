@@ -125,7 +125,6 @@
 //   );
 // }
 
-
 "use client";
 
 import { useState } from "react";
@@ -168,21 +167,17 @@ export default function LoginPage() {
 
       console.log("NextAuth signIn response:", res);
 
-      if (res?.error) {
+      if (!res || res.error || !res.ok) {
         setError("Invalid email or password.");
         return;
       }
 
-      if (res?.ok) {
-        router.replace("/dashboard");
-        router.refresh();
-      }
+      router.replace("/dashboard");
+      router.refresh();
     } catch (err: any) {
       console.error("Login error:", err);
 
-      setError(
-        err.message || "Login failed. Please try again.",
-      );
+      setError(err.message || "Login failed. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -194,9 +189,7 @@ export default function LoginPage() {
         onSubmit={handleSubmit}
         className="w-full max-w-md space-y-5 rounded-xl bg-white p-8 shadow-md"
       >
-        <h1 className="text-center text-2xl font-bold text-gray-900">
-          Login
-        </h1>
+        <h1 className="text-center text-2xl font-bold text-gray-900">Login</h1>
 
         <div>
           <label htmlFor="email" className="mb-1 block text-sm font-medium">

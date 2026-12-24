@@ -1,13 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 // import { logoutAction } from "../actions";
 import { logoutUser } from "../services/auth.service";
 // import { signOut } from "next-auth/react";
+import { signOut } from "next-auth/react";
 
 function useLogout() {
-  const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -22,11 +21,12 @@ function useLogout() {
         console.error("Backend logout failed:", err);
       }
 
-    //   await logoutAction();
-    //   await signOut({ redirectTo: "/login" });
+      //   await logoutAction();
+      //   await signOut({ redirectTo: "/login" });
 
-      router.replace("/login");
-      router.refresh();
+      await signOut({
+        callbackUrl: "/login",
+      });
     } catch (err) {
       console.error("Auth.js logout failed:", err);
       setError("Logout failed. Please try again.");
