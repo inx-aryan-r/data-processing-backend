@@ -2,6 +2,7 @@ import axios, {
   AxiosError,
   InternalAxiosRequestConfig,
 } from "axios";
+import { signOut } from "next-auth/react";
 
 const baseURL = process.env.NEXT_PUBLIC_API_URL;
 
@@ -76,7 +77,7 @@ api.interceptors.response.use(
         window.location.pathname !== "/login" &&
         window.location.pathname !== "/register"
       ) {
-        window.location.href = "/login";
+        await signOut({ callbackUrl: "/login" });
       }
 
       return Promise.reject(refreshError);

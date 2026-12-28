@@ -1,4 +1,5 @@
 import axios from "axios";
+import { cookies } from "next/headers";
 import NextAuth from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 
@@ -42,6 +43,35 @@ const handler = NextAuth({
 
         if (!result.success || !result.data) {
           return null;
+        }
+
+        // Forward backend auth cookies (accessToken, refreshToken) to the browser
+        const setCookieHeaders = response.headers["set-cookie"];
+        if (setCookieHeaders?.length) {
+          const cookieStore = await cookies();
+          for (const rawCookie of setCookieHeaders) {
+            const [nameValue, ...attributes] = rawCookie.split(";");
+            const eqIndex = nameValue.indexOf("=");
+            if (eqIndex === -1) continue;
+
+            const name = nameValue.slice(0, eqIndex).trim();
+            const value = decodeURIComponent(nameValue.slice(eqIndex + 1).trim());
+
+            const maxAgeAttr = attributes.find((attr) =>
+              attr.trim().toLowerCase().startsWith("max-age="),
+            );
+            const maxAge = maxAgeAttr
+              ? Number(maxAgeAttr.split("=")[1])
+              : undefined;
+
+            cookieStore.set(name, value, {
+              httpOnly: true,
+              secure: process.env.NODE_ENV === "production",
+              sameSite: "lax",
+              path: "/",
+              ...(maxAge && !Number.isNaN(maxAge) ? { maxAge } : {}),
+            });
+          }
         }
 
         return {
