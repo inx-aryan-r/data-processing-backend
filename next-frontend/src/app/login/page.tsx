@@ -165,6 +165,8 @@ export default function LoginPage() {
         redirect: false,
       });
 
+      debugger
+
       console.log("NextAuth signIn response:", res);
 
       if (!res || res.error || !res.ok) {
